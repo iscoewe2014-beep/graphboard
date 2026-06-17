@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>SKILLIGENT HANDS • graph board with ruler</title>
+  <style>
+    * {
+      margin: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background: #1e1e2f;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    .board-container {
+      background: #f5f3ef;
+      border-radius: 2.5rem;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+      padding: 1.8rem 2rem 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border: 1px solid #cac4b6;
+    }
+    h2 {
+      font-weight: 500;
+      color: #3b2e1e;
+      letter-spacing: 2px;
+      margin-bottom: 0.8rem;
+      font-size: 1.7rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    h2 span {
+      background: #d44c2f;
+      color: #f7f0e0;
+      padding: 0.2rem 1rem;
+      border-radius: 30px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    canvas {
+      display: block;
+      margin: 0 auto;
+      border-radius: 28px;
+      background: #fffef7;
+      box-shadow: inset 0 0 8px rgba(0,0,0,0.1), 0 18px 30px -10px rgba(0,0,0,0.4);
+      cursor: crosshair;
+      touch-action: none;
+      width: 100%;
+      height: auto;
+      max-width: 850px;
+      border: 2px solid #b7aa8f;
+    }
+    .toolbar {
+      margin-top: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+      background: #e7dfcf;
+      padding: 0.9rem 2rem;
+      border-radius: 60px;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.25);
+      border: 1px solid #c0b294;
+    }
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    button {
+      background: #faf7f0;
+      border: none;
+      border-radius: 3rem;
+      padding: 0.7rem 1.4rem;
+      font-weight: 600;
+      font-size: 0.95rem;
+      letter-spacing: 0.4px;
+      color: #2e2412;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: 1px solid #cdbc9c;
+      background: #fff6e8;
+    }
+    button.active-tool {
+      background: #c94f2c;
+      color: white;
+      border-color: #6b2f1a;
+      box-shadow: 0 0 0 3px #f3c6a5;
+      font-weight: 700;
+    }
+    button:hover {
+      background: #efd5b3;
+      border-color: #a28b62;
+    }
+    button.active-tool:hover {
+      background: #b53f1f;
+    }
+    .ruler-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      background: #d9cdb0;
+      padding: 0.4rem 1.2rem;
+      border-radius: 30px;
+      font-weight: 500;
+      font-size: 0.9rem;
+    }
+    #rulerStatus {
+      font-weight: 700;
+      color: #1f4f5f;
+      margin-left: 0.2rem;
+    }
+    @media (max-width: 650px) {
+      .toolbar {
+        gap: 0.8rem;
+        padding: 0.7rem 1rem;
+      }
+      button {
+        padding: 0.5rem 1rem;
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="board-container">
+  <h2>
+    📐 SKILLIGENT HANDS
+    <span>ruler · graph</span>
+  </h2>
+  
+  <canvas id="graphCanvas" width="820" height="560" aria-label="interactive graph board with red grid, pen, eraser and ruler"></canvas>
+  
+  <div class="toolbar">
+    <div class="tool-group">
+      <button id="penToolBtn" class="active-tool">
+        <span>✒️</span> Pen
+      </button>
+      <button id="dusterToolBtn">
+        <span>🧹</span> Eraser
+      </button>
+      <button id="rulerToolBtn">
+        <span>📏</span> Ruler
+      </button>
+    </div>
+    <div class="ruler-indicator">
+      <span>📏 ruler mode:</span>
+      <span id="rulerStatus">off</span>
+    </div>
+    <button id="clearBoardBtn">
+      <span>🗑️</span> Clear Ink
+    </button>
+  </div>
+  <div style="margin-top:0.6rem; color:#4b3a22; font-size:0.8rem; font-weight:500;">
+    ✦ Ruler: click first point, then click second point → straight line ✦
+  </div>
+</div>
+
+<script>
+  (function() {
+    const canvas = document.getElementById('graphCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const width = 820;
+    const height = 560;
+
+    // Grid settings (red lines)
+    const GRID_COLOR = '#d43d2f';
+    const GRID_LINE_WIDTH = 1.2;
+    const GRID_SPACING = 40;
+
+    // Drawing state
+    let currentTool = 'pen';        // 'pen', 'duster', 'ruler'
+    let isDrawing = false;         // used for pen/duster freehand
+    let rulerFirstPoint = null;    // stores {x, y} of first ruler click
+    let rulerPreviewPoint = null;  // for live preview while moving to second point
+
+    // Pen style
+    const PEN_COLOR = '#1b2a3a';
+    const PEN_WIDTH = 3.2;
+    
+    // Duster style
+    const DUSTER_COLOR = '#fffef7';
+    const DUSTER_WIDTH = 28;
+
+    // Offscreen canvas for permanent ink (pen, duster, ruler lines)
+    let inkCanvas = document.createElement('canvas');
+    inkCanvas.width = width;
+    inkCanvas.height = height;
+    let inkCtx = inkCanvas.getContext('2d');
+    inkCtx.clearRect(0, 0, width, height);
+
+    // UI elements
+    const penBtn = document.getElementById('penToolBtn');
+    const dusterBtn = document.getElementById('dusterToolBtn');
+    const rulerBtn = document.getElementById('rulerToolBtn');
+    const clearBtn = document.getElementById('clearBoardBtn');
+    const rulerStatusSpan = document.getElementById('rulerStatus');
+
+    // ----- tool activation -----
+    function setActiveTool(tool) {
+      currentTool = tool;
+      
+      // Remove active class from all tool buttons
+      penBtn.classList.remove('active-tool');
+      dusterBtn.classList.remove('active-tool');
+      rulerBtn.classList.remove('active-tool');
+      
+      // Reset ruler state when switching tools
+      clearRulerState();
+      
+      if (tool === 'pen') {
+        penBtn.classList.add('active-tool');
+        canvas.style.cursor = 'crosshair';
+        rulerStatusSpan.textContent = 'off';
+      } else if (tool === 'duster') {
+        dusterBtn.classList.add('active-tool');
+        canvas.style.cursor = 'grab';
+        rulerStatusSpan.textContent = 'off';
+      } else if (tool === 'ruler') {
+        rulerBtn.classList.add('active-tool');
+        canvas.style.cursor = 'cell';   // indicates point selection
+        rulerStatusSpan.textContent = 'awaiting 1st point';
+      }
+      
+      redrawCanvas();
+    }
+
+    function clearRulerState() {
+      rulerFirstPoint = null;
+      rulerPreviewPoint = null;
+      if (currentTool === 'ruler') {
+        rulerStatusSpan.textContent = 'awaiting 1st point';
+      }
+    }
+
+    // ----- clear all ink -----
+    function clearAllInk() {
+      inkCtx.clearRect(0, 0, width, height);
+      clearRulerState();
+      redrawCanvas();
+    }
+
+    // ----- redraw grid + ink + ruler preview -----
+    function redrawCanvas() {
+      ctx.clearRect(0, 0, width, height);
+      drawGrid();
+      ctx.drawImage(inkCanvas, 0, 0);
+      
+      // Draw ruler preview (temporary line from first point to current mouse position)
+      if (currentTool === 'ruler' && rulerFirstPoint && rulerPreviewPoint) {
+        ctx.save();
+        ctx.strokeStyle = '#c94f2c';
+        ctx.lineWidth = 2.8;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(rulerFirstPoint.x, rulerFirstPoint.y);
+        ctx.lineTo(rulerPreviewPoint.x, rulerPreviewPoint.y);
+        ctx.stroke();
+        
+        // Draw small circles at points
+        ctx.fillStyle = '#c94f2c';
+        ctx.beginPath();
+        ctx.arc(rulerFirstPoint.x, rulerFirstPoint.y, 5, 0, Math.PI*2);
+        ctx.fill();
+        if (rulerPreviewPoint) {
+          ctx.beginPath();
+          ctx.arc(rulerPreviewPoint.x, rulerPreviewPoint.y, 5, 0, Math.PI*2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (currentTool === 'ruler' && rulerFirstPoint && !rulerPreviewPoint) {
+        // Only first point selected, show a marker
+        ctx.save();
+        ctx.fillStyle = '#c94f2c';
+        ctx.beginPath();
+        ctx.arc(rulerFirstPoint.x, rulerFirstPoint.y, 6, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawGrid() {
+      ctx.save();
+      ctx.strokeStyle = GRID_COLOR;
+      ctx.lineWidth = GRID_LINE_WIDTH;
+      ctx.beginPath();
+      for (let x = 0; x <= width; x += GRID_SPACING) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+      }
+      for (let y = 0; y <= height; y += GRID_SPACING) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+      }
+      ctx.stroke();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#b53324';
+      ctx.strokeRect(0, 0, width, height);
+      ctx.restore();
+    }
+
+    // ----- coordinate helper -----
+    function getCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = width / rect.width;
+      const scaleY = height / rect.height;
+      
+      let clientX, clientY;
+      if (e.touches) {
+        if (e.touches.length === 0) return null;
+        clientX = e.touches[0].clientX;
+        clientY = e.touches[0].clientY;
+      } else {
+        clientX = e.clientX;
+        clientY = e.clientY;
+      }
+      
+      const canvasX = (clientX - rect.left) * scaleX;
+      const canvasY = (clientY - rect.top) * scaleY;
+      
+      return {
+        x: Math.min(Math.max(canvasX, 0), width),
+        y: Math.min(Math.max(canvasY, 0), height)
+      };
+    }
+
+    // ----- RULER LOGIC: handle clicks for two points -----
+    function handleRulerClick(coords) {
+      if (!rulerFirstPoint) {
+        // First point selected
+        rulerFirstPoint = { x: coords.x, y: coords.y };
+        rulerPreviewPoint = null;
+        rulerStatusSpan.textContent = '1st point set · pick 2nd';
+        redrawCanvas();
+      } else {
+        // Second point: draw permanent straight line on ink canvas
+        const p1 = rulerFirstPoint;
+        const p2 = coords;
+        
+        // Draw permanent line on ink layer (using pen style, because ruler draws permanent ink)
+        inkCtx.save();
+        inkCtx.strokeStyle = PEN_COLOR;
+        inkCtx.lineWidth = PEN_WIDTH;
+        inkCtx.lineCap = 'round';
+        inkCtx.beginPath();
+        inkCtx.moveTo(p1.x, p1.y);
+        inkCtx.lineTo(p2.x, p2.y);
+        inkCtx.stroke();
+        inkCtx.restore();
+        
+        // Reset ruler points for next line
+        rulerFirstPoint = null;
+        rulerPreviewPoint = null;
+        rulerStatusSpan.textContent = 'line drawn · pick 1st point';
+        redrawCanvas();
+      }
+    }
+
+    // ----- Mouse / Touch event handlers -----
+    function onPointerDown(e) {
+      e.preventDefault();
+      const coords = getCanvasCoords(e);
+      if (!coords) return;
+      
+      if (currentTool === 'ruler') {
+        handleRulerClick(coords);
+        return;
+      }
+      
+      // Pen or duster freehand drawing
+      isDrawing = true;
+      inkCtx.beginPath();
+      inkCtx.moveTo(coords.x, coords.y);
+      
+      if (currentTool === 'pen') {
+        inkCtx.strokeStyle = PEN_COLOR;
+        inkCtx.lineWidth = PEN_WIDTH;
+      } else { // duster
+        inkCtx.strokeStyle = DUSTER_COLOR;
+        inkCtx.lineWidth = DUSTER_WIDTH;
+      }
+      inkCtx.lineCap = 'round';
+      inkCtx.lineJoin = 'round';
+      
+      // draw dot immediately
+      inkCtx.fillStyle = inkCtx.strokeStyle;
+      inkCtx.beginPath();
+      inkCtx.arc(coords.x, coords.y, (currentTool==='pen' ? PEN_WIDTH/2 : DUSTER_WIDTH/2), 0, Math.PI*2);
+      inkCtx.fill();
+      
+      inkCtx.beginPath();
+      inkCtx.moveTo(coords.x, coords.y);
+      redrawCanvas();
+    }
+
+    function onPointerMove(e) {
+      e.preventDefault();
+      const coords = getCanvasCoords(e);
+      if (!coords) return;
+      
+      // Ruler preview update (if first point selected)
+      if (currentTool === 'ruler' && rulerFirstPoint) {
+        rulerPreviewPoint = coords;
+        redrawCanvas();
+        return;
+      }
+      
+      if (!isDrawing || currentTool === 'ruler') return;
+      
+      // freehand draw
+      inkCtx.lineTo(coords.x, coords.y);
+      inkCtx.stroke();
+      redrawCanvas();
+    }
+
+    function onPointerUp(e) {
+      e.preventDefault();
+      if (isDrawing) {
+        isDrawing = false;
+        inkCtx.beginPath();
+      }
+      // For ruler, we do nothing on up (clicks handled in down)
+    }
+
+    function onPointerLeave(e) {
+      // Stop freehand drawing if leaving canvas
+      if (isDrawing) {
+        isDrawing = false;
+        inkCtx.beginPath();
+        redrawCanvas();
+      }
+      // Also clear ruler preview when leaving? better keep it, but hide preview point
+      if (currentTool === 'ruler' && rulerFirstPoint) {
+        rulerPreviewPoint = null;
+        redrawCanvas();
+      }
+    }
+
+    // ----- attach event listeners -----
+    canvas.addEventListener('mousedown', onPointerDown);
+    canvas.addEventListener('mousemove', onPointerMove);
+    canvas.addEventListener('mouseup', onPointerUp);
+    canvas.addEventListener('mouseleave', onPointerLeave);
+    
+    canvas.addEventListener('touchstart', onPointerDown, { passive: false });
+    canvas.addEventListener('touchmove', onPointerMove, { passive: false });
+    canvas.addEventListener('touchend', onPointerUp);
+    canvas.addEventListener('touchcancel', onPointerUp);
+    
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Button handlers
+    penBtn.addEventListener('click', () => setActiveTool('pen'));
+    dusterBtn.addEventListener('click', () => setActiveTool('duster'));
+    rulerBtn.addEventListener('click', () => setActiveTool('ruler'));
+    clearBtn.addEventListener('click', clearAllInk);
+
+    // Initialize
+    setActiveTool('pen');
+    redrawCanvas();
+    
+    console.log('📏 SKILLIGENT HANDS: ruler feature active — click two points to draw straight lines.');
+  })();
+</script>
+</body>
+</html>
